@@ -32,7 +32,7 @@ using UnityEngine;
 
 namespace SaboRoR2
 {
-    [BepInPlugin("gg.sabo.ror2", "SABO QoL", "1.0.0")]
+    [BepInPlugin("gg.sabo.ror2", "SABO QoL", "1.0.1")]
     public partial class Sabo : BaseUnityPlugin
     {
         StreamWriter fichero;
@@ -90,6 +90,8 @@ namespace SaboRoR2
 #endif
             Run.onRunDestroyGlobal += r => Seguro(() => Escribir("salir", ""));
             Run.onClientGameOverGlobal += (r, rep) => Seguro(() => AlAcabar(rep));
+            Run.onClientGameOverGlobal += (r, rep) => { finVisto = true; botonReiniciar = null; };
+            Run.onRunStartGlobal += r => { finVisto = false; botonReiniciar = null; };
 #if SABO
             Stage.onStageStartGlobal += s => Seguro(() => { AlEscenario(s); ModoAlEscenario(s); });
 #else
@@ -143,6 +145,7 @@ namespace SaboRoR2
 #if SABO
             Seguro(Regalos);
 #endif
+            Seguro(BotonReiniciarFin);
             if (fichero == null || Run.instance == null || Time.unscaledTime < siguiente) return;
             siguiente = Time.unscaledTime + 1f;
             Seguro(Estado);
@@ -310,9 +313,56 @@ namespace SaboRoR2
             if (Time.unscaledTime - pulsadaDesde < reiniciarSeg) return;
             pulsadaDesde = -1f;
             if (!UnityEngine.Networking.NetworkServer.active) { Logger.LogInfo("SABO: reiniciar solo como anfitrion"); return; }
-            reiniciando = true;
             Logger.LogInfo("SABO: reinicio la run (" + reiniciarTecla + " " + reiniciarSeg + " s)");
+            EmpezarReinicio();
+        }
+
+        void EmpezarReinicio()
+        {
+            if (reiniciando || Run.instance == null || !UnityEngine.Networking.NetworkServer.active) return;
+            reiniciando = true;
+#if SABO
+            modoSabo = arenaActiva;        // la run nueva sigue siendo SABO.GG RUN si esta lo era
+#endif
             RoR2.Console.instance.SubmitCmd(null, "run_end");
+        }
+
+        // (28-oct, Amor) en las estadisticas de despues de morir, un boton «Reiniciar» al lado de «Continuar»: run nueva
+        // con lo mismo, sin pasar por el menu. Se busca solo tras el fin de la run (no en cada vuelta)
+        bool finVisto;
+        GameObject botonReiniciar;
+        float siguienteFin;
+        RoR2.UI.MPButton continuar;
+
+        void BotonReiniciarFin()
+        {
+            if (!finVisto) return;
+            // (28-oct, Amor: «aparece despues del de continuar, puedes hacer que aparezcan a la vez?») sigue a Continuar:
+            // se ve y se puede pulsar cuando el lo hace
+            if (botonReiniciar != null)
+            {
+                if (continuar != null)
+                {
+                    if (botonReiniciar.activeSelf != continuar.gameObject.activeSelf) botonReiniciar.SetActive(continuar.gameObject.activeSelf);
+                    var hb = botonReiniciar.GetComponent<RoR2.UI.HGButton>();
+                    if (hb != null && hb.interactable != continuar.interactable) hb.interactable = continuar.interactable;
+                }
+                return;
+            }
+            var panel = UnityEngine.Object.FindObjectOfType<RoR2.UI.GameEndReportPanelController>();
+            if (panel == null || panel.continueButton == null) return;
+            var cont = panel.continueButton;
+            continuar = cont;
+            botonReiniciar = UnityEngine.Object.Instantiate(cont.gameObject, cont.transform.parent);
+            botonReiniciar.name = "SaboReiniciar";
+            botonReiniciar.transform.SetSiblingIndex(cont.transform.GetSiblingIndex());
+            var l = botonReiniciar.GetComponentInChildren<RoR2.UI.LanguageTextMeshController>();
+            bool en = Language.currentLanguageName != null && !Language.currentLanguageName.StartsWith("es");
+            if (l != null) l.token = en ? "Restart (SABO)" : "Reiniciar (SABO)";
+            var b = botonReiniciar.GetComponent<RoR2.UI.HGButton>();
+            b.onClick = new UnityEngine.UI.Button.ButtonClickedEvent();
+            b.onClick.AddListener(() => { Logger.LogInfo("SABO: reiniciar desde las estadisticas"); EmpezarReinicio(); });
+            Logger.LogInfo("SABO: boton Reiniciar en las estadisticas");
         }
 
         void Audio()
@@ -379,6 +429,11 @@ namespace SaboRoR2
                 Logger.LogInfo("SABO: habilidad " + d.skillName + ": se cancela al correr " + d.canceledFromSprinting
                     + ", corta el sprint " + d.cancelSprintingOnActivation + ", obliga a correr " + d.forceSprintDuringState);
             }
+        }
+
+        static bool CortaAlUsar(GenericSkill g)
+        {
+            return g != null && g.skillDef != null && g.skillDef.cancelSprintingOnActivation;
         }
 
         static bool SeCancela(GenericSkill g)
@@ -470,7 +525,12 @@ namespace SaboRoR2
             // proyectaba al suelo y el mod ponia a correr para que el juego lo quitara al momento)
             Vector3 a = ib.aimDirection;
             if (a.sqrMagnitude < 0.0001f || Vector3.Dot(m.normalized, a.normalized) < 0.5f) { Contar("no_adelante"); return; }
-            if (ib.skill1.down || ib.skill2.down || ib.skill3.down || ib.skill4.down) { ultimaHabilidad = ahora; Contar("habilidad"); return; }
+            // (28-oct, Amor: «la cazadora al tirar el click derecho deja de correr a no ser que deje de disparar») antes
+            // CUALQUIER habilidad pulsada paraba el sprint solo; la Cazadora dispara corriendo en el juego normal. Ahora
+            // solo las que el juego marca cancelSprintingOnActivation (usarla corta el sprint: las del Bandit, si)
+            if (sl != null && ((ib.skill1.down && CortaAlUsar(sl.primary)) || (ib.skill2.down && CortaAlUsar(sl.secondary))
+                || (ib.skill3.down && CortaAlUsar(sl.utility)) || (ib.skill4.down && CortaAlUsar(sl.special))))
+            { ultimaHabilidad = ahora; Contar("habilidad"); return; }
             // tras usar una habilidad, 0,1 s sin correr solo (1 s y 0,35 s tardaban en arrancar, Amor 27-oct): el Bandit dispara a toques y entre toque y toque el mod le
             // volvia a poner a correr y el juego se lo quitaba al siguiente (27-oct noche)
             if (ahora - ultimaHabilidad < 0.1f) { Contar("tras_habilidad"); return; }
@@ -535,6 +595,7 @@ namespace SaboRoR2
         // ------------------------------------------------------------ el FOV en Opciones
 
         bool registrado, registrando;
+        bool contornosApagados;
         string controlesVistos = "";
 
         // el juego guarda sus opciones como convars y sus controles leen y escriben por el nombre: se registran
@@ -745,6 +806,20 @@ namespace SaboRoR2
 
         void Resaltar()
         {
+#if SABO
+            // (28-oct, Amor: «en este modo, que no se marque todo, porque esta todo centrado») en la SABO.GG RUN no hay nada
+            // que buscar: se apagan una vez los contornos puestos y se deja al juego (el suyo, al mirar algo, sigue)
+            if (arenaActiva && Run.instance != null)
+            {
+                if (!contornosApagados)
+                {
+                    foreach (var h in Highlight.readonlyHighlightList) if (h != null && h.isOn) h.isOn = false;
+                    contornosApagados = true;
+                }
+                return;
+            }
+            contornosApagados = false;
+#endif
             var yo = Yo();
             var cuerpo = yo != null ? yo.GetBody() : null;
             var inter = cuerpo != null ? cuerpo.GetComponent<Interactor>() : null;
