@@ -63,8 +63,12 @@ try {
     $bep = Get-Thunderstore 'bbepis' 'BepInExPack' $tmp
     Copy-Item -Path (Join-Path $bep 'BepInExPack\*') -Destination $GamePath -Recurse -Force
     # 2. RoR2BepInExPack (game fixes every mod needs; brings the Newtonsoft.Json that the game no longer ships)
+    #    It goes in plugins\RiskofThunder-RoR2BepInExPack (the r2modman name): the BepInExPack preloader deletes
+    #    plugins\RoR2BepInExPack on every start, and Newtonsoft.Json goes with it (SaboQoL then fails to load).
     $r2 = Get-Thunderstore 'RiskofThunder' 'RoR2BepInExPack' $tmp
-    $dst = Join-Path $GamePath 'BepInEx\plugins\RoR2BepInExPack'
+    $old = Join-Path $GamePath 'BepInEx\plugins\RoR2BepInExPack'   # where 1.0.0/1.0.1 put it
+    if (Test-Path $old) { Remove-Item -Recurse -Force $old }
+    $dst = Join-Path $GamePath 'BepInEx\plugins\RiskofThunder-RoR2BepInExPack'
     New-Item -ItemType Directory -Path $dst -Force | Out-Null
     Copy-Item -Path (Join-Path $r2 'plugins\RoR2BepInExPack\*') -Destination $dst -Recurse -Force
     # 3. SaboQoL
