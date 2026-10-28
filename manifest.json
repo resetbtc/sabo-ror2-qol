@@ -1,0 +1,10 @@
+{
+  "name": "SaboQoL",
+  "version_number": "1.0.0",
+  "website_url": "https://github.com/resetbtc/sabo-ror2-qol",
+  "description": "Quality of life by sabo.gg: real FOV slider, fixed FOV while sprinting, always sprint, outlines on usable things, headphone audio, bullets pass through allies.",
+  "dependencies": [
+    "bbepis-BepInExPack-5.4.2122",
+    "RiskofThunder-RoR2BepInExPack-1.49.0"
+  ]
+}
