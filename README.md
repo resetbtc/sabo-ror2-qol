@@ -14,19 +14,16 @@ it changes how the game feels, not how it plays. No items, no damage, no balance
 | You hold or toggle sprint the whole run | Always sprint while moving forward, with the game's own rules: skills that cancel sprint still cancel it, nothing gets cut early. Hold your sprint key to walk |
 | Mouse sensitivity changes while sprinting and nobody tells you | The hidden game option that does it, in the menu, one click to turn off |
 | You can't find chests, barrels, shrines and drones on busy maps | An outline on everything you can use, gone once you use it (yellow, white or cyan) |
-| You can't hear where enemies come from | Headphone audio: the game ships with speaker panning, which squeezes left and right together |
+| You can't hear where enemies come from | Headphone audio: the game ships mixed for speakers, so on headphones an enemy sounds fully to one side before it gets there. With this, the sound turns with it |
 | Restarting means going back to the menu | Hold Ctrl+R for 5 seconds: new run, same character and rules |
 | Your allies (Beetle Guards, turrets, drones) eat your bullets | Your bullets pass through your own team, like they already pass through you |
 
-Everything is in **Settings > SABO.GG**, with a **Recommended settings** button that sets it all up in one click.
+Almost everything is in **Settings > SABO.GG**, with a **Recommended settings** button that sets that tab up in one click.
+The restart key and the bullets through allies are on from the start, and you change them in the [settings file](#settings-file).
 
 ## Install
 
-### Easiest: r2modman / Thunderstore Mod Manager
-Search **SaboQoL** and click install. The manager brings the two things it needs (BepInExPack and
-RoR2BepInExPack).
-
-### One line, no mod manager (Windows)
+### One line (Windows)
 Close the game, open PowerShell and paste:
 
 ```powershell
@@ -66,13 +63,15 @@ cambia cómo se siente el juego: ni objetos, ni daño, ni equilibrio.
 - Correr siempre al ir hacia delante, con las reglas del propio juego. Mantener la tecla de correr = caminar.
 - La opción escondida que baja la sensibilidad al correr, en el menú, para quitarla en un clic.
 - Contorno en todo lo que se puede usar (cofres, barriles, santuarios, drones), que se quita al usarlo.
-- Sonido en modo cascos: se oye de qué lado viene cada enemigo.
+- Sonido en modo cascos: el juego viene preparado para altavoces y un enemigo suena del todo a un lado antes de llegar
+  ahí. Con esto el sonido gira a la vez que él.
 - Ctrl+R mantenidas 5 segundos: run nueva sin pasar por el menú.
 - Tus balas atraviesan a tus aliados (escarabajos guardianes, torretas, drones).
 
-Todo en **Ajustes > SABO.GG**, con un botón de **Ajustes recomendados**.
+Casi todo está en **Ajustes > SABO.GG**, con un botón de **Ajustes recomendados**. La tecla de reiniciar y las balas a
+través de los aliados vienen puestas, y se cambian en `BepInEx\config\gg.sabo.ror2.cfg`.
 
-Instalar: con r2modman, busca **SaboQoL**. Sin gestor, cierra el juego y pega en PowerShell:
+Instalar: cierra el juego y pega en PowerShell:
 
 ```powershell
 irm https://raw.githubusercontent.com/resetbtc/sabo-ror2-qol/main/install.ps1 | iex
